@@ -13,7 +13,7 @@ window.APP_CONFIG = {
   rainfallPrefix: "Lluvia_Areal_ElTigre_",
   forecastPrefix: "pronostico_ElTigre_",
   // Umbrales de referencia configurables (m³/s).
-  thresholds: { yellow: 750, orange: 900, red: 1200 },
+  thresholds: { yellow: 600, orange: 800, red: 1000 },
   // Coordenadas proporcionadas para la estación hidrológica El Tigre.
   stations: {
     el_tigre: { name: "El Tigre", lat: -3.768891, lon: -80.456881 }

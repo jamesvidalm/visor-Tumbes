@@ -67,9 +67,12 @@ function drawRain(){
   {type:"line",label:"Lluvia acumulada (mm)",data:cumulative,borderColor:"#ffb02e",backgroundColor:"#ffb02e22",fill:false,tension:.25,pointRadius:0,borderWidth:2,yAxisID:"y1"}
  ]};
  if(rainChart)rainChart.destroy();
+ const latest=observed.filter(r=>r.el_tigre!==null).at(-1);
+ const rainMarkerIndex=latest&&rows.length?rows.reduce((best,r,i)=>Math.abs(+r.date-+latest.date)<Math.abs(+rows[best].date-+latest.date)?i:best,0):-1;
  const opts=niceChartOptions("Precipitación horaria (mm/h)");
+ opts.plugins.latestObservedMarker=latest&&rainMarkerIndex>=0&&Math.abs(+rows[rainMarkerIndex].date-+latest.date)<=90*60*1000?{index:rainMarkerIndex,text:"INICIO DEL PRONÓSTICO"}:null;
  opts.scales.y1={position:"right",beginAtZero:true,title:{display:true,text:"Acumulada (mm)",color:"#ffbd4a",font:{size:10}},ticks:{color:"#ffbd4a",font:{size:9}},grid:{drawOnChartArea:false}};
- rainChart=new Chart($("rainChart"),{data,options:opts});
+ rainChart=new Chart($("rainChart"),{data,options:opts,plugins:[latestObservedLine]});
  $("rainTotal").textContent=`Acumulado de los datos disponibles: ${fmt(sum,1)} mm`;
  const lastRain=[...vals].reverse().find(v=>v!==null);
  $("currentRain").textContent=lastRain!==undefined?`${fmt(lastRain,2)} mm/h`:"—";
@@ -78,17 +81,43 @@ function drawRain(){
 const latestObservedLine = {
  id:"latestObservedLine",
  afterDraw(chart) {
-  const label=chart.options.plugins.latestObservedLabel;
-  if(!label)return;
-  const idx=chart.data.labels.indexOf(label);
-  if(idx<0)return;
+  const marker=chart.options.plugins.latestObservedMarker;
+  if(!marker || !Number.isFinite(marker.time))return;
+  const idx=marker.index;
+  if(!Number.isInteger(idx)||idx<0||idx>=chart.data.labels.length)return;
   const x=chart.scales.x.getPixelForValue(idx), area=chart.chartArea, ctx=chart.ctx;
   ctx.save();ctx.strokeStyle="#ffffff";ctx.lineWidth=1.8;ctx.setLineDash([6,4]);
   ctx.beginPath();ctx.moveTo(x,area.top);ctx.lineTo(x,area.bottom);ctx.stroke();ctx.setLineDash([]);
-  const text="ÚLTIMO DATO OBSERVADO";
+  const text=marker.text||"ÚLTIMO DATO OBSERVADO";
   ctx.font="bold 10px Arial";const w=ctx.measureText(text).width+12;
   const bx=Math.min(Math.max(x+6,area.left+3),area.right-w-3), by=area.top+7;
   ctx.fillStyle="#f5c542";ctx.fillRect(bx,by,w,18);ctx.fillStyle="#142033";ctx.fillText(text,bx+6,by+12.5);
+  ctx.restore();
+ }
+};
+const flowThresholdLines = {
+ id:"flowThresholdLines",
+ afterDatasetsDraw(chart) {
+  const y=chart.scales.y, area=chart.chartArea, ctx=chart.ctx;
+  if(!y||!area)return;
+  const levels=[
+   {value:C.thresholds.yellow,label:"AMARILLO 600",color:"#ffe23b"},
+   {value:C.thresholds.orange,label:"NARANJA 800",color:"#ff941f"},
+   {value:C.thresholds.red,label:"ROJO 1000",color:"#ff4055"}
+  ];
+  ctx.save();
+  levels.forEach(level=>{
+   const py=y.getPixelForValue(level.value);
+   if(py<area.top||py>area.bottom)return;
+   ctx.strokeStyle=level.color;ctx.lineWidth=1.6;ctx.setLineDash([7,4]);
+   ctx.beginPath();ctx.moveTo(area.left,py);ctx.lineTo(area.right,py);ctx.stroke();
+   ctx.setLineDash([]);
+   ctx.font="bold 9px Arial";
+   const w=ctx.measureText(level.label).width+10;
+   const bx=area.right-w-4, by=Math.max(area.top+2,Math.min(py-17,area.bottom-17));
+   ctx.fillStyle=level.color;ctx.fillRect(bx,by,w,15);
+   ctx.fillStyle="#142033";ctx.fillText(level.label,bx+5,by+10.5);
+  });
   ctx.restore();
  }
 };
@@ -98,15 +127,15 @@ function drawFlow(){
  const allTimes=Array.from(new Set([...obs.map(r=>+r.date),...fc.map(r=>+r.date)])).sort((a,b)=>a-b);
  const labels=allTimes.map(t=>dateLabel(new Date(t)));
  const latest=observed.filter(r=>r.el_tigre!==null).at(-1);
- const latestLabel=latest?dateLabel(latest.date):null;
  const datasets=[{label:"Caudal observado – El Tigre",data:obs.map(r=>({x:dateLabel(r.date),y:r.el_tigre})),borderColor:"#f4f8ff",backgroundColor:"#f4f8ff",pointRadius:1.8,pointHoverRadius:4,borderWidth:2.3,tension:.2,spanGaps:false}];
  ["GFS","ECMWF","ICON","JMA"].forEach(m=>datasets.push({label:`Pronóstico ${m}`,data:fc.filter(r=>r[m]!==null).map(r=>({x:dateLabel(r.date),y:r[m]})),borderColor:COLORS[m],backgroundColor:COLORS[m],pointRadius:0,borderWidth:m===selectedModel?3:1.7,borderDash:m===selectedModel?[]:[5,3],tension:.2,spanGaps:false}));
  if(flowChart)flowChart.destroy();
  const opts=niceChartOptions("Caudal El Tigre (m³/s)");
  opts.plugins.legend={display:true,labels:{color:"#d8e5f0",boxWidth:16,font:{size:9}}};
- opts.plugins.latestObservedLabel=latestLabel;
+ const flowMarkerIndex=latest?allTimes.indexOf(+latest.date):-1;
+ opts.plugins.latestObservedMarker=flowMarkerIndex>=0?{index:flowMarkerIndex,text:"ÚLTIMO DATO OBSERVADO"}:null;
  opts.scales.x.ticks.maxTicksLimit=11;
- flowChart=new Chart($("flowChart"),{type:"line",data:{labels,datasets},options:opts,plugins:[latestObservedLine]});
+ flowChart=new Chart($("flowChart"),{type:"line",data:{labels,datasets},options:opts,plugins:[latestObservedLine,flowThresholdLines]});
  $("stationTitle").textContent="Estación El Tigre";
  const vals=obs.map(r=>r.el_tigre).filter(v=>v!==null);
  $("currentFlow").textContent=latest?`${fmt(latest.el_tigre,1)} m³/s`:"Sin dato";
@@ -125,10 +154,10 @@ function updateSummary(){
  const vals=forecasts.map(r=>r[selectedModel]).filter(v=>v!==null);const peak=vals.length?Math.max(...vals):null;
  const alert=$("alertBox");alert.className="alert-box";
  if(peak===null){alert.classList.add("neutral");alert.innerHTML="<strong>SIN PRONÓSTICO</strong><span>No hay datos válidos para el modelo seleccionado.</span>";}
- else if(peak>=C.thresholds.red){alert.classList.add("red");alert.innerHTML=`<strong>NIVEL ROJO</strong><span>Máximo ${selectedModel}: ${fmt(peak,1)} m³/s. Supera el umbral configurado de ${fmt(C.thresholds.red,0)} m³/s.</span>`;}
- else if(peak>=C.thresholds.orange){alert.classList.add("orange");alert.innerHTML=`<strong>NIVEL NARANJA</strong><span>Máximo ${selectedModel}: ${fmt(peak,1)} m³/s.</span>`;}
- else if(peak>=C.thresholds.yellow){alert.classList.add("yellow");alert.innerHTML=`<strong>NIVEL AMARILLO</strong><span>Máximo ${selectedModel}: ${fmt(peak,1)} m³/s.</span>`;}
- else{alert.classList.add("neutral");alert.innerHTML=`<strong>Sin superar umbrales</strong><span>Máximo ${selectedModel}: ${fmt(peak,1)} m³/s.</span>`;}
+ else if(peak>=C.thresholds.red){alert.classList.add("red");alert.innerHTML=`<strong>NIVEL ROJO</strong><span>Máximo pronosticado ${selectedModel}: ${fmt(peak,1)} m³/s. Supera el umbral rojo (${fmt(C.thresholds.red,0)} m³/s).</span>`;}
+ else if(peak>=C.thresholds.orange){alert.classList.add("orange");alert.innerHTML=`<strong>NIVEL NARANJA</strong><span>Máximo pronosticado ${selectedModel}: ${fmt(peak,1)} m³/s. Supera el umbral naranja (${fmt(C.thresholds.orange,0)} m³/s).</span>`;}
+ else if(peak>=C.thresholds.yellow){alert.classList.add("yellow");alert.innerHTML=`<strong>NIVEL AMARILLO</strong><span>Máximo pronosticado ${selectedModel}: ${fmt(peak,1)} m³/s. Supera el umbral amarillo (${fmt(C.thresholds.yellow,0)} m³/s).</span>`;}
+ else{alert.classList.add("neutral");alert.innerHTML=`<strong>Sin superar umbrales</strong><span>Máximo pronosticado ${selectedModel}: ${fmt(peak,1)} m³/s. Se mantiene por debajo de ${fmt(C.thresholds.yellow,0)} m³/s.</span>`;}
 }
 function initMap(){
  map=L.map("map",{zoomControl:true}).setView([-3.768891,-80.456881],9);
@@ -172,12 +201,10 @@ async function loadShape(){
   basinLayer=L.geoJSON(geo,{style:()=>({color:"#00e5ef",weight:3,fillColor:"#00b8cc",fillOpacity:.10}),onEachFeature:(f,l)=>{if(f.properties)l.bindPopup(Object.entries(f.properties).slice(0,8).map(([k,v])=>`<b>${k}:</b> ${v}`).join("<br>"));}}).addTo(map);
   const bounds=basinLayer.getBounds();if(stationMarker)bounds.extend(stationMarker.getLatLng());
   map.fitBounds(bounds,{padding:[24,24]});
-  $("fileStatus").innerHTML+='<span class="ok">✓ Cuenca cargada desde .shp + .dbf</span>';
- }catch(e){$("fileStatus").innerHTML+='<span class="err">⚠ Shape: '+e.message+'</span>';console.error(e);}
+
+ }catch(e){console.error("Error al cargar shapefile:",e);}
 }
 async function loadAll(){
- $("loadStatus").textContent="Buscando archivos en GitHub...";
- $("fileStatus").textContent="";
  try{
   const [flowItems,rainFile,forecastFile]=await Promise.all([
    githubDir(C.paths.observedFlow),
@@ -191,12 +218,9 @@ async function loadAll(){
   if(!observed.some(r=>r.el_tigre!==null))throw new Error("El CSV no contiene caudales válidos de El Tigre.");
   if(!rainfall.length)throw new Error("El Excel de lluvia no contiene fechas válidas.");
   if(!forecasts.length)throw new Error("El Excel de pronóstico no contiene fechas válidas.");
-  $("rainFile").textContent=`Lluvia: ${rainFile.name}`;
-  $("fileStatus").innerHTML=`<span class="ok">✓ Caudal: ${flowFile.name}</span><span class="ok">✓ Lluvia: ${rainFile.name}</span><span class="ok">✓ Pronóstico: ${forecastFile.name}</span>`;
   $("updatedAt").textContent="Datos cargados desde GitHub";
-  $("loadStatus").textContent=`Lectura correcta: ${observed.filter(r=>r.el_tigre!==null).length} registros de El Tigre, ${rainfall.length} registros de lluvia y ${forecasts.length} horas de pronóstico. Cabo Inga no se utiliza.`;
   drawRain();drawFlow();
- }catch(e){$("loadStatus").textContent="Error al cargar datos: "+e.message;$("fileStatus").innerHTML='<span class="err">Revisa las carpetas y nombres de archivos indicados en config.js.</span>';console.error(e);}
+ }catch(e){$("updatedAt").textContent="Error al actualizar datos";console.error("Error al cargar datos desde GitHub:",e);}
 }
 function wire(){
  $("modelTabs").addEventListener("click",e=>{const b=e.target.closest("button[data-model]");if(!b)return;selectedModel=b.dataset.model;document.querySelectorAll(".model-tabs button").forEach(x=>x.classList.toggle("selected",x===b));drawRain();drawFlow();});

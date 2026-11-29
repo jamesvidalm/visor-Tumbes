@@ -17,7 +17,7 @@
   <nav class="main-nav">
     <a class="active" href="#resumen">⌂ Inicio</a>
     <a href="#lluvia">☁ Lluvia</a><a href="#caudal">≋ Caudal</a>
-    <a href="#pronostico">↗ Pronóstico</a><a href="#descargas">⇩ Descargas</a><a href="#acerca">ⓘ Acerca de</a>
+    <a href="#pronostico">↗ Pronóstico</a>
   </nav>
   <div class="system-status"><span class="dot"></span><span id="updatedAt">Buscando datos...</span><button id="refreshBtn" title="Actualizar datos">⟳</button></div>
 </header>
@@ -59,7 +59,7 @@
     <section class="panel chart-panel" id="lluvia">
       <div class="chart-title"><span class="chart-icon">☁</span><h2>A. Precipitación horaria y acumulada – Cuenca del Río Tumbes</h2><span id="rainSource" class="source-tag">Fuente: Excel areal</span></div>
       <div class="chart-wrap rain-wrap"><canvas id="rainChart"></canvas></div>
-      <div class="chart-foot"><span id="rainTotal">Acumulado del periodo: —</span><span id="rainFile">Archivo: —</span></div>
+      <div class="chart-foot"><span id="rainTotal">Acumulado del periodo: —</span></div>
     </section>
 
     <section class="panel chart-panel" id="caudal">
@@ -91,14 +91,9 @@
         <div class="current-row"><span>Máximo observado</span><strong id="observedMax">—</strong></div>
       </div>
     </section>
-    <section class="panel status-panel">
-      <div id="loadStatus" class="status-message">Conectando con GitHub para localizar los archivos de datos...</div>
-      <div class="file-status" id="fileStatus"></div>
-    </section>
   </section>
 </main>
 
-<footer id="descargas"><span>Visor Hidrológico – Río Tumbes</span><span id="dataLinks">Datos cargados desde el repositorio GitHub</span></footer>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
