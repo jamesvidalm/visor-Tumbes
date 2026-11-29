@@ -3,6 +3,8 @@
 const C = window.APP_CONFIG;
 const COLORS = {GFS:"#168cf4", ECMWF:"#ff9d18", ICON:"#00d27a", JMA:"#b45cff"};
 let selectedModel="GFS", horizon=72;
+let showThresholds=true;
+const visibleFlowModels={GFS:true,ECMWF:true,ICON:true,JMA:true};
 let observed=[], rainfall=[], forecasts=[];
 let rainChart=null, flowChart=null, map=null, basinLayer=null, stationMarker=null;
 const $ = id => document.getElementById(id);
@@ -98,6 +100,7 @@ const latestObservedLine = {
 const flowThresholdLines = {
  id:"flowThresholdLines",
  afterDatasetsDraw(chart) {
+  if(!showThresholds)return;
   const y=chart.scales.y, area=chart.chartArea, ctx=chart.ctx;
   if(!y||!area)return;
   const levels=[
@@ -109,14 +112,13 @@ const flowThresholdLines = {
   levels.forEach(level=>{
    const py=y.getPixelForValue(level.value);
    if(py<area.top||py>area.bottom)return;
-   ctx.strokeStyle=level.color;ctx.lineWidth=1.6;ctx.setLineDash([7,4]);
+   ctx.strokeStyle=level.color;ctx.lineWidth=1.15;ctx.setLineDash([]);
    ctx.beginPath();ctx.moveTo(area.left,py);ctx.lineTo(area.right,py);ctx.stroke();
-   ctx.setLineDash([]);
    ctx.font="bold 9px Arial";
    const w=ctx.measureText(level.label).width+10;
-   const bx=area.right-w-4, by=Math.max(area.top+2,Math.min(py-17,area.bottom-17));
-   ctx.fillStyle=level.color;ctx.fillRect(bx,by,w,15);
-   ctx.fillStyle="#142033";ctx.fillText(level.label,bx+5,by+10.5);
+   const bx=area.right-w-4, by=Math.max(area.top+2,Math.min(py-16,area.bottom-16));
+   ctx.fillStyle=level.color;ctx.fillRect(bx,by,w,14);
+   ctx.fillStyle="#142033";ctx.fillText(level.label,bx+5,by+10);
   });
   ctx.restore();
  }
@@ -128,13 +130,14 @@ function drawFlow(){
  const labels=allTimes.map(t=>dateLabel(new Date(t)));
  const latest=observed.filter(r=>r.el_tigre!==null).at(-1);
  const datasets=[{label:"Caudal observado – El Tigre",data:obs.map(r=>({x:dateLabel(r.date),y:r.el_tigre})),borderColor:"#f4f8ff",backgroundColor:"#f4f8ff",pointRadius:1.8,pointHoverRadius:4,borderWidth:2.3,tension:.2,spanGaps:false}];
- ["GFS","ECMWF","ICON","JMA"].forEach(m=>datasets.push({label:`Pronóstico ${m}`,data:fc.filter(r=>r[m]!==null).map(r=>({x:dateLabel(r.date),y:r[m]})),borderColor:COLORS[m],backgroundColor:COLORS[m],pointRadius:0,borderWidth:m===selectedModel?3:1.7,borderDash:m===selectedModel?[]:[5,3],tension:.2,spanGaps:false}));
+ ["GFS","ECMWF","ICON","JMA"].forEach(m=>datasets.push({label:`Pronóstico ${m}`,data:fc.filter(r=>r[m]!==null).map(r=>({x:dateLabel(r.date),y:r[m]})),borderColor:COLORS[m],backgroundColor:COLORS[m],pointRadius:0,borderWidth:m===selectedModel?2.7:1.7,borderDash:[],hidden:!visibleFlowModels[m],tension:.2,spanGaps:false}));
  if(flowChart)flowChart.destroy();
  const opts=niceChartOptions("Caudal El Tigre (m³/s)");
  opts.plugins.legend={display:true,labels:{color:"#d8e5f0",boxWidth:16,font:{size:9}}};
  const flowMarkerIndex=latest?allTimes.indexOf(+latest.date):-1;
  opts.plugins.latestObservedMarker=flowMarkerIndex>=0?{index:flowMarkerIndex,time:+latest.date,text:"ÚLTIMA HORA OBSERVADA"}:null;
- opts.scales.x.ticks.maxTicksLimit=11;
+ opts.scales.y.suggestedMax=C.thresholds.red*1.10;
+  opts.scales.x.ticks.maxTicksLimit=11;
  flowChart=new Chart($("flowChart"),{type:"line",data:{labels,datasets},options:opts,plugins:[latestObservedLine,flowThresholdLines]});
  $("stationTitle").textContent="Estación El Tigre";
  const vals=obs.map(r=>r.el_tigre).filter(v=>v!==null);
@@ -225,6 +228,18 @@ async function loadAll(){
 function wire(){
  $("modelTabs").addEventListener("click",e=>{const b=e.target.closest("button[data-model]");if(!b)return;selectedModel=b.dataset.model;document.querySelectorAll(".model-tabs button").forEach(x=>x.classList.toggle("selected",x===b));drawRain();drawFlow();});
  $("horizon").addEventListener("change",e=>{horizon=+e.target.value;drawRain();drawFlow();});
+ $("showThresholds").addEventListener("change",e=>{showThresholds=e.target.checked;if(flowChart)flowChart.draw();});
+ document.querySelectorAll("input[data-flow-model]").forEach(input=>{
+  input.addEventListener("change",e=>{
+   const model=e.target.dataset.flowModel;
+   visibleFlowModels[model]=e.target.checked;
+   if(flowChart){
+    const index=["GFS","ECMWF","ICON","JMA"].indexOf(model)+1;
+    flowChart.setDatasetVisibility(index,e.target.checked);
+    flowChart.update();
+   }
+  });
+ });
  $("refreshBtn").addEventListener("click",()=>{loadShape();loadAll();});
  $("fitMap").addEventListener("click",()=>{if(basinLayer){const b=basinLayer.getBounds();b.extend(stationMarker.getLatLng());map.fitBounds(b,{padding:[24,24]});}else map.setView(stationMarker.getLatLng(),11);});
  $("mapView").addEventListener("change",()=>{if(basinLayer){const b=basinLayer.getBounds();b.extend(stationMarker.getLatLng());map.fitBounds(b,{padding:[24,24]});}});

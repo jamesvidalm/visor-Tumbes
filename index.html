@@ -64,6 +64,15 @@
 
     <section class="panel chart-panel" id="caudal">
       <div class="chart-title"><span class="chart-icon">≋</span><h2>B. Caudal observado y pronosticado – <span id="stationTitle">Estación El Tigre</span></h2><span class="source-tag">m³/s</span></div>
+      <div class="flow-chart-controls" aria-label="Controles de visualización del hidrograma">
+        <label class="chart-toggle threshold-toggle"><input type="checkbox" id="showThresholds" checked><span class="toggle-swatch threshold-swatch"></span> Umbrales</label>
+        <span class="control-separator"></span>
+        <span class="toggle-group-label">Pronósticos:</span>
+        <label class="chart-toggle"><input type="checkbox" data-flow-model="GFS" checked><span class="toggle-swatch" style="--swatch:#168cf4"></span> GFS</label>
+        <label class="chart-toggle"><input type="checkbox" data-flow-model="ECMWF" checked><span class="toggle-swatch" style="--swatch:#ff9d18"></span> ECMWF</label>
+        <label class="chart-toggle"><input type="checkbox" data-flow-model="ICON" checked><span class="toggle-swatch" style="--swatch:#00d27a"></span> ICON</label>
+        <label class="chart-toggle"><input type="checkbox" data-flow-model="JMA" checked><span class="toggle-swatch" style="--swatch:#b45cff"></span> JMA</label>
+      </div>
       <div class="chart-wrap flow-wrap"><canvas id="flowChart"></canvas></div>
       <div class="chart-legend" id="flowLegend">
         <span><i class="legend-line white"></i> Observado</span>
