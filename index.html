@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#06172b">
+  <title>Visor Hidrológico – Cuenca del Río Tumbes</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">⌁</div>
+    <div><h1>Visor Hidrológico – Cuenca del Río Tumbes</h1><p>Monitoreo y Pronóstico de Precipitación y Caudal por Modelos Numéricos</p></div>
+  </div>
+  <nav class="main-nav">
+    <a class="active" href="#resumen">⌂ Inicio</a>
+    <a href="#lluvia">☁ Lluvia</a><a href="#caudal">≋ Caudal</a>
+    <a href="#pronostico">↗ Pronóstico</a><a href="#descargas">⇩ Descargas</a><a href="#acerca">ⓘ Acerca de</a>
+  </nav>
+  <div class="system-status"><span class="dot"></span><span id="updatedAt">Buscando datos...</span><button id="refreshBtn" title="Actualizar datos">⟳</button></div>
+</header>
+
+<main id="resumen" class="dashboard">
+  <section class="map-panel panel">
+    <div class="panel-heading">
+      <h2>⌖ Cuenca del Río Tumbes</h2>
+      <div class="map-actions"><select id="mapView"><option value="basin">Cuenca</option><option value="stations">Estaciones</option></select><button id="fitMap" title="Ajustar mapa">⛶</button></div>
+    </div>
+    <div id="map"></div>
+    <div class="map-legend">
+      <strong>Leyenda</strong>
+      <span><i class="line cyan"></i> Límite de cuenca</span>
+      <span><i class="line blue"></i> Red hidrográfica (si está incluida en el shape)</span>
+      <span><i class="dot yellow"></i> Estación pluviométrica (configurable)</span>
+      <span><i class="dot red"></i> Estación hidrológica El Tigre</span>
+    </div>
+    <div class="map-credit">Fondo satelital: Esri World Imagery</div>
+  </section>
+
+  <section class="right-column">
+    <section class="panel controls-panel">
+      <div class="control-block">
+        <label>Producto de precipitación / modelo de caudal</label>
+        <div class="model-tabs" id="modelTabs">
+          <button class="selected" data-model="GFS">GFS</button>
+          <button data-model="ECMWF">ECMWF</button>
+          <button data-model="ICON">ICON</button>
+          <button data-model="JMA">JMA</button>
+        </div>
+      </div>
+      <div class="control-block horizon">
+        <label for="horizon">Horizonte</label>
+        <select id="horizon"><option value="72">72 horas</option><option value="48">48 horas</option><option value="24">24 horas</option></select>
+      </div>
+      <div class="control-block station">
+        <label for="station">Estación de caudal observado</label>
+        <select id="station"><option value="el_tigre">El Tigre</option><option value="cabo_inga">Cabo Inga</option></select>
+      </div>
+    </section>
+
+    <section class="panel chart-panel" id="lluvia">
+      <div class="chart-title"><span class="chart-icon">☁</span><h2>A. Precipitación horaria y acumulada – Cuenca del Río Tumbes</h2><span id="rainSource" class="source-tag">Fuente: Excel areal</span></div>
+      <div class="chart-wrap rain-wrap"><canvas id="rainChart"></canvas></div>
+      <div class="chart-foot"><span id="rainTotal">Acumulado del periodo: —</span><span id="rainFile">Archivo: —</span></div>
+    </section>
+
+    <section class="panel chart-panel" id="caudal">
+      <div class="chart-title"><span class="chart-icon">≋</span><h2>B. Caudal observado y pronosticado – <span id="stationTitle">Estación El Tigre</span></h2><span class="source-tag">m³/s</span></div>
+      <div class="chart-wrap flow-wrap"><canvas id="flowChart"></canvas></div>
+      <div class="chart-legend" id="flowLegend">
+        <span><i class="legend-line white"></i> Observado</span>
+        <span><i class="legend-line blue"></i> Pronóstico GFS</span>
+        <span><i class="legend-line orange"></i> ECMWF</span>
+        <span><i class="legend-line green"></i> ICON</span>
+        <span><i class="legend-line purple"></i> JMA</span>
+      </div>
+    </section>
+
+    <section class="bottom-grid" id="pronostico">
+      <div class="panel summary-panel">
+        <h2>▥ Resumen de modelos (caudal máximo previsto)</h2>
+        <div id="modelSummary" class="summary-rows"><p class="muted">Cargando pronósticos...</p></div>
+      </div>
+      <div class="panel alert-panel">
+        <h2>⚠ Alerta hidrológica</h2>
+        <div id="alertBox" class="alert-box neutral"><strong>Sin evaluación</strong><span>Esperando datos de caudal.</span></div>
+      </div>
+      <div class="panel current-panel">
+        <h2>♧ Condiciones actuales</h2>
+        <div class="current-row"><span>Última lluvia del producto</span><strong id="currentRain">—</strong></div>
+        <div class="current-row"><span>Último caudal observado</span><strong id="currentFlow">—</strong></div>
+        <div class="current-row"><span>Máximo observado</span><strong id="observedMax">—</strong></div>
+      </div>
+    </section>
+    <section class="panel status-panel">
+      <div id="loadStatus" class="status-message">Conectando con GitHub para localizar los archivos de datos...</div>
+      <div class="file-status" id="fileStatus"></div>
+    </section>
+  </section>
+</main>
+
+<footer id="descargas"><span>Visor Hidrológico – Río Tumbes</span><span id="dataLinks">Datos cargados desde el repositorio GitHub</span></footer>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/shpjs@latest/dist/shp.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
