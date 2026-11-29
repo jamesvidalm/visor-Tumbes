@@ -2,9 +2,9 @@
 "use strict";
 const C = window.APP_CONFIG;
 const COLORS = {GFS:"#168cf4", ECMWF:"#ff9d18", ICON:"#00d27a", JMA:"#b45cff"};
-let selectedModel="GFS", selectedStation="el_tigre", horizon=72;
+let selectedModel="GFS", horizon=72;
 let observed=[], rainfall=[], forecasts=[];
-let rainChart=null, flowChart=null, map=null, basinLayer=null;
+let rainChart=null, flowChart=null, map=null, basinLayer=null, stationMarker=null;
 const $ = id => document.getElementById(id);
 const fmt = (v,d=1) => Number.isFinite(Number(v)) ? Number(v).toLocaleString("es-PE",{minimumFractionDigits:d,maximumFractionDigits:d}) : "—";
 const dateLabel = d => d instanceof Date && !isNaN(d) ? d.toLocaleString("es-PE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}) : String(d);
@@ -12,7 +12,6 @@ function parseDate(v){
   if(v instanceof Date) return v;
   if(typeof v==="number" && window.XLSX?.SSF) return XLSX.SSF.parse_date_code(v) ? new Date(Date.UTC(1899,11,30)+v*86400000) : null;
   const s=String(v??"").trim(); if(!s) return null;
-  // CSV example: 26-11-26 14:00 or ISO-like timestamp
   let m=s.match(/^(\d{2})-(\d{2})-(\d{2,4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
   if(m){let y=+m[3];if(y<100)y+=2000;return new Date(y,+m[2]-1,+m[1],+m[4],+m[5],+(m[6]||0));}
   const d=new Date(s); return isNaN(d)?null:d;
@@ -45,8 +44,10 @@ async function readExcel(file){
   const ws=wb.Sheets[wb.SheetNames[0]];
   return XLSX.utils.sheet_to_json(ws,{defval:null,raw:false});
 }
+// Se utiliza únicamente el caudal observado de El Tigre.
+// La columna Cabo Inga del CSV se ignora deliberadamente.
 function normalizeObserved(rows){
-  return rows.map(r=>({date:parseDate(r.fecha_hora),el_tigre:toNum(r.caudal_el_tigre_m3s),cabo_inga:toNum(r.caudal_cabo_inga_m3s)})).filter(r=>r.date).sort((a,b)=>a.date-b.date);
+  return rows.map(r=>({date:parseDate(r.fecha_hora),el_tigre:toNum(r.caudal_el_tigre_m3s)})).filter(r=>r.date).sort((a,b)=>a.date-b.date);
 }
 function normalizeRain(rows){
   return rows.map(r=>({date:parseDate(r.Fecha),GFS:toNum(r.GFS_mm_h),ECMWF:toNum(r.ECMWF_mm_h),ICON:toNum(r.ICON_mm_h),JMA:toNum(r.JMA_mm_h)})).filter(r=>r.date).sort((a,b)=>a.date-b.date);
@@ -55,12 +56,12 @@ function normalizeForecast(rows){
   return rows.map(r=>({date:parseDate(r.Fecha),GFS:toNum(r.GFS),ECMWF:toNum(r.ECMWF),ICON:toNum(r.ICON),JMA:toNum(r.JMA)})).filter(r=>r.date).sort((a,b)=>a.date-b.date);
 }
 function niceChartOptions(yTitle,beginAtZero=true){
- return {responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:"#06172b",titleColor:"#fff",bodyColor:"#dbeafe",borderColor:"#1785a8",borderWidth:1}},scales:{x:{ticks:{color:"#a9c0d3",maxRotation:0,autoSkip:true,maxTicksLimit:12,font:{size:9}},grid:{color:"#18354d"}},y:{beginAtZero, title:{display:true,text:yTitle,color:"#b9cede",font:{size:10}},ticks:{color:"#a9c0d3",font:{size:9}},grid:{color:"#18354d"}}}};
+ return {responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:"#06172b",titleColor:"#fff",bodyColor:"#dbeafe",borderColor:"#1785a8",borderWidth:1}},scales:{x:{ticks:{color:"#a9c0d3",maxRotation:0,autoSkip:true,maxTicksLimit:12,font:{size:9}},grid:{color:"#18354d"}},y:{beginAtZero,title:{display:true,text:yTitle,color:"#b9cede",font:{size:10}},ticks:{color:"#a9c0d3",font:{size:9}},grid:{color:"#18354d"}}}};
 }
 function drawRain(){
  const rows=rainfall.slice(-horizon);
  const labels=rows.map(r=>dateLabel(r.date)), vals=rows.map(r=>r[selectedModel]);
- let sum=0;const cumulative=vals.map(v=>{sum+=v??0;return +sum.toFixed(3)});
+ let sum=0;const cumulative=vals.map(v=>{if(v!==null)sum+=v;return +sum.toFixed(3)});
  const data={labels,datasets:[
   {type:"bar",label:`Lluvia horaria ${selectedModel} (mm/h)`,data:vals,backgroundColor:COLORS[selectedModel]+"cc",borderColor:COLORS[selectedModel],borderWidth:1,yAxisID:"y"},
   {type:"line",label:"Lluvia acumulada (mm)",data:cumulative,borderColor:"#ffb02e",backgroundColor:"#ffb02e22",fill:false,tension:.25,pointRadius:0,borderWidth:2,yAxisID:"y1"}
@@ -72,36 +73,49 @@ function drawRain(){
  $("rainTotal").textContent=`Acumulado de los datos disponibles: ${fmt(sum,1)} mm`;
  const lastRain=[...vals].reverse().find(v=>v!==null);
  $("currentRain").textContent=lastRain!==undefined?`${fmt(lastRain,2)} mm/h`:"—";
- $("rainSource").textContent=`Producto: ${selectedModel}`;
+ $("rainSource").textContent=`Producto seleccionado: ${selectedModel}`;
 }
-function thresholdLines(){
- return [C.thresholds.yellow,C.thresholds.orange,C.thresholds.red].map((v,i)=>({type:"line",label:["Amarillo","Naranja","Rojo"][i],data:[],borderColor:["#ffe600","#ff9d18","#ff3448"][i],borderDash:[6,5],borderWidth:1.5,pointRadius:0}));
-}
-function drawFlow(){
- const key=selectedStation;
- const obs=observed.filter(r=>r[key]!==null).slice(-horizon);
- const fc=forecasts.slice(0,horizon);
- const labels=Array.from(new Set([...obs.map(r=>+r.date),...fc.map(r=>+r.date)])).sort((a,b)=>a-b).map(t=>dateLabel(new Date(t)));
- const datasets=[{label:"Caudal observado",data:obs.map(r=>({x:dateLabel(r.date),y:r[key]})),borderColor:"#f4f8ff",backgroundColor:"#f4f8ff",pointRadius:1.8,pointHoverRadius:4,borderWidth:2,tension:.2,spanGaps:false}];
- if(key==="el_tigre"){
-  ["GFS","ECMWF","ICON","JMA"].forEach(m=>datasets.push({label:`Pronóstico ${m}`,data:fc.filter(r=>r[m]!==null).map(r=>({x:dateLabel(r.date),y:r[m]})),borderColor:COLORS[m],backgroundColor:COLORS[m],pointRadius:0,borderWidth:m===selectedModel?3:1.7,borderDash:m===selectedModel?[]:[5,3],tension:.2,spanGaps:false}));
+const latestObservedLine = {
+ id:"latestObservedLine",
+ afterDraw(chart) {
+  const label=chart.options.plugins.latestObservedLabel;
+  if(!label)return;
+  const idx=chart.data.labels.indexOf(label);
+  if(idx<0)return;
+  const x=chart.scales.x.getPixelForValue(idx), area=chart.chartArea, ctx=chart.ctx;
+  ctx.save();ctx.strokeStyle="#ffffff";ctx.lineWidth=1.8;ctx.setLineDash([6,4]);
+  ctx.beginPath();ctx.moveTo(x,area.top);ctx.lineTo(x,area.bottom);ctx.stroke();ctx.setLineDash([]);
+  const text="ÚLTIMO DATO OBSERVADO";
+  ctx.font="bold 10px Arial";const w=ctx.measureText(text).width+12;
+  const bx=Math.min(Math.max(x+6,area.left+3),area.right-w-3), by=area.top+7;
+  ctx.fillStyle="#f5c542";ctx.fillRect(bx,by,w,18);ctx.fillStyle="#142033";ctx.fillText(text,bx+6,by+12.5);
+  ctx.restore();
  }
+};
+function drawFlow(){
+ const obs=observed.filter(r=>r.el_tigre!==null).slice(-horizon);
+ const fc=forecasts.slice(0,horizon);
+ const allTimes=Array.from(new Set([...obs.map(r=>+r.date),...fc.map(r=>+r.date)])).sort((a,b)=>a-b);
+ const labels=allTimes.map(t=>dateLabel(new Date(t)));
+ const latest=observed.filter(r=>r.el_tigre!==null).at(-1);
+ const latestLabel=latest?dateLabel(latest.date):null;
+ const datasets=[{label:"Caudal observado – El Tigre",data:obs.map(r=>({x:dateLabel(r.date),y:r.el_tigre})),borderColor:"#f4f8ff",backgroundColor:"#f4f8ff",pointRadius:1.8,pointHoverRadius:4,borderWidth:2.3,tension:.2,spanGaps:false}];
+ ["GFS","ECMWF","ICON","JMA"].forEach(m=>datasets.push({label:`Pronóstico ${m}`,data:fc.filter(r=>r[m]!==null).map(r=>({x:dateLabel(r.date),y:r[m]})),borderColor:COLORS[m],backgroundColor:COLORS[m],pointRadius:0,borderWidth:m===selectedModel?3:1.7,borderDash:m===selectedModel?[]:[5,3],tension:.2,spanGaps:false}));
  if(flowChart)flowChart.destroy();
- const opts=niceChartOptions("Caudal (m³/s)");opts.plugins.legend={display:true,labels:{color:"#d8e5f0",boxWidth:16,font:{size:9}}};
+ const opts=niceChartOptions("Caudal El Tigre (m³/s)");
+ opts.plugins.legend={display:true,labels:{color:"#d8e5f0",boxWidth:16,font:{size:9}}};
+ opts.plugins.latestObservedLabel=latestLabel;
  opts.scales.x.ticks.maxTicksLimit=11;
- flowChart=new Chart($("flowChart"),{type:"line",data:{labels,datasets},options:opts});
- $("stationTitle").textContent=`Estación ${key==="el_tigre"?"El Tigre":"Cabo Inga"}`;
- const vals=obs.map(r=>r[key]).filter(v=>v!==null);
- $("currentFlow").textContent=vals.length?`${fmt(vals[vals.length-1],1)} m³/s`:"Sin dato";
+ flowChart=new Chart($("flowChart"),{type:"line",data:{labels,datasets},options:opts,plugins:[latestObservedLine]});
+ $("stationTitle").textContent="Estación El Tigre";
+ const vals=obs.map(r=>r.el_tigre).filter(v=>v!==null);
+ $("currentFlow").textContent=latest?`${fmt(latest.el_tigre,1)} m³/s`:"Sin dato";
+ $("lastObservedTime").textContent=latest?dateLabel(latest.date):"Sin dato";
  $("observedMax").textContent=vals.length?`${fmt(Math.max(...vals),1)} m³/s`:"—";
  updateSummary();
 }
 function updateSummary(){
  const box=$("modelSummary");box.innerHTML="";
- if(selectedStation!=="el_tigre"){
-  box.innerHTML='<p class="muted">El Excel de pronóstico disponible corresponde únicamente a El Tigre. No se dibuja ni se atribuye ese pronóstico a Cabo Inga.</p>';
-  const alert=$("alertBox");alert.className="alert-box neutral";alert.innerHTML="<strong>PRONÓSTICO NO DISPONIBLE</strong><span>Falta un archivo de pronóstico específico para Cabo Inga.</span>";return;
- }
  ["GFS","ECMWF","ICON","JMA"].forEach(m=>{
   const vals=forecasts.map(r=>r[m]).filter(v=>v!==null);const peak=vals.length?Math.max(...vals):null;
   const row=document.createElement("div");row.className="summary-row";
@@ -117,18 +131,49 @@ function updateSummary(){
  else{alert.classList.add("neutral");alert.innerHTML=`<strong>Sin superar umbrales</strong><span>Máximo ${selectedModel}: ${fmt(peak,1)} m³/s.</span>`;}
 }
 function initMap(){
- map=L.map("map",{zoomControl:true}).setView([-3.65,-80.45],8);
+ map=L.map("map",{zoomControl:true}).setView([-3.768891,-80.456881],9);
  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{attribution:"Tiles © Esri",maxZoom:19}).addTo(map);
+ const stationIcon=L.divIcon({className:"station-pin",html:'<span></span><b>El Tigre</b>',iconSize:[90,28],iconAnchor:[8,14]});
+ stationMarker=L.marker([C.stations.el_tigre.lat,C.stations.el_tigre.lon],{icon:stationIcon}).addTo(map)
+  .bindPopup("<b>Estación hidrológica El Tigre</b><br>Latitud: -3.768891<br>Longitud: -80.456881");
+}
+async function fetchShapePart(ext){
+ const url=`https://raw.githubusercontent.com/${C.githubOwner}/${C.githubRepo}/${C.branch}/${C.paths.watershed}.${ext}`;
+ const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw new Error(`No se encontró ${C.paths.watershed}.${ext} (HTTP ${r.status})`);
+ return ext==="prj"||ext==="pri"?await r.text():await r.arrayBuffer();
+}
+function mapCoordinates(coords,convert){
+ if(Array.isArray(coords)&&typeof coords[0]==="number")return convert(coords);
+ return coords.map(c=>mapCoordinates(c,convert));
 }
 async function loadShape(){
  try{
-  const r=await fetch(`https://raw.githubusercontent.com/${C.githubOwner}/${C.githubRepo}/${C.branch}/${C.paths.watershed}`,{cache:"no-store"});
-  if(!r.ok)throw new Error("No se encontró el ZIP del shapefile");
-  const geo=await shp(await r.arrayBuffer());
+  // El repositorio contiene los componentes individuales del shapefile, no un ZIP.
+  const [shpBuffer,dbfBuffer]=await Promise.all([fetchShapePart("shp"),fetchShapePart("dbf")]);
+  const source=await shapefile.open(shpBuffer,dbfBuffer);
+  const features=[];let item;
+  while(!(item=await source.read()).done)features.push(item.value);
+  if(!features.length)throw new Error("El shapefile no contiene entidades.");
+  const geo={type:"FeatureCollection",features};
+  let sample=null;
+  const findPair=v=>{if(!Array.isArray(v))return null;if(typeof v[0]==="number"&&typeof v[1]==="number")return v;for(const q of v){const found=findPair(q);if(found)return found;}return null;};
+  for(const f of features){sample=findPair(f.geometry?.coordinates);if(sample)break;}
+  if(!sample)throw new Error("No se encontraron coordenadas en el shapefile.");
+  const geographic=Math.abs(sample[0])<=180&&Math.abs(sample[1])<=90;
+  if(!geographic){
+   let projection=null;
+   try{projection=await fetchShapePart("prj");}catch(_){}
+   if(!projection){try{projection=await fetchShapePart("pri");}catch(_){}}
+   if(!projection||!/GEOGCS|PROJCS|GEOGCRS|PROJCRS|GEODCRS/i.test(projection))
+    throw new Error("Las coordenadas del shape están proyectadas y falta un archivo de proyección válido (.prj). El archivo .pri no sustituye al .prj si no contiene WKT.");
+   proj4.defs("BASIN_SOURCE_CRS",projection);
+   for(const f of features)if(f.geometry)f.geometry.coordinates=mapCoordinates(f.geometry.coordinates,xy=>proj4("BASIN_SOURCE_CRS","EPSG:4326",xy));
+  }
   basinLayer=L.geoJSON(geo,{style:()=>({color:"#00e5ef",weight:3,fillColor:"#00b8cc",fillOpacity:.10}),onEachFeature:(f,l)=>{if(f.properties)l.bindPopup(Object.entries(f.properties).slice(0,8).map(([k,v])=>`<b>${k}:</b> ${v}`).join("<br>"));}}).addTo(map);
-  map.fitBounds(basinLayer.getBounds(),{padding:[20,20]});
-  $("fileStatus").innerHTML+='<span class="ok">✓ Cuenca cargada</span>';
- }catch(e){$("fileStatus").innerHTML+='<span class="err">⚠ Shape: '+e.message+'</span>';}
+  const bounds=basinLayer.getBounds();if(stationMarker)bounds.extend(stationMarker.getLatLng());
+  map.fitBounds(bounds,{padding:[24,24]});
+  $("fileStatus").innerHTML+='<span class="ok">✓ Cuenca cargada desde .shp + .dbf</span>';
+ }catch(e){$("fileStatus").innerHTML+='<span class="err">⚠ Shape: '+e.message+'</span>';console.error(e);}
 }
 async function loadAll(){
  $("loadStatus").textContent="Buscando archivos en GitHub...";
@@ -143,23 +188,22 @@ async function loadAll(){
   if(!flowFile)throw new Error(`No existe ${C.observedFlowFilename} en ${C.paths.observedFlow}`);
   const [csv,rainRows,forecastRows]=await Promise.all([rawText(flowFile),readExcel(rainFile),readExcel(forecastFile)]);
   observed=normalizeObserved(parseCSV(csv));rainfall=normalizeRain(rainRows);forecasts=normalizeForecast(forecastRows);
-  if(!observed.length)throw new Error("El CSV no contiene registros válidos de caudal.");
+  if(!observed.some(r=>r.el_tigre!==null))throw new Error("El CSV no contiene caudales válidos de El Tigre.");
   if(!rainfall.length)throw new Error("El Excel de lluvia no contiene fechas válidas.");
   if(!forecasts.length)throw new Error("El Excel de pronóstico no contiene fechas válidas.");
   $("rainFile").textContent=`Lluvia: ${rainFile.name}`;
   $("fileStatus").innerHTML=`<span class="ok">✓ Caudal: ${flowFile.name}</span><span class="ok">✓ Lluvia: ${rainFile.name}</span><span class="ok">✓ Pronóstico: ${forecastFile.name}</span>`;
   $("updatedAt").textContent="Datos cargados desde GitHub";
-  $("loadStatus").textContent=`Lectura correcta: ${observed.length} registros observados, ${rainfall.length} registros de lluvia y ${forecasts.length} horas de pronóstico.`;
+  $("loadStatus").textContent=`Lectura correcta: ${observed.filter(r=>r.el_tigre!==null).length} registros de El Tigre, ${rainfall.length} registros de lluvia y ${forecasts.length} horas de pronóstico. Cabo Inga no se utiliza.`;
   drawRain();drawFlow();
  }catch(e){$("loadStatus").textContent="Error al cargar datos: "+e.message;$("fileStatus").innerHTML='<span class="err">Revisa las carpetas y nombres de archivos indicados en config.js.</span>';console.error(e);}
 }
 function wire(){
  $("modelTabs").addEventListener("click",e=>{const b=e.target.closest("button[data-model]");if(!b)return;selectedModel=b.dataset.model;document.querySelectorAll(".model-tabs button").forEach(x=>x.classList.toggle("selected",x===b));drawRain();drawFlow();});
- $("station").addEventListener("change",e=>{selectedStation=e.target.value;drawFlow();});
  $("horizon").addEventListener("change",e=>{horizon=+e.target.value;drawRain();drawFlow();});
- $("refreshBtn").addEventListener("click",loadAll);
- $("fitMap").addEventListener("click",()=>{if(basinLayer)map.fitBounds(basinLayer.getBounds(),{padding:[20,20]});});
- $("mapView").addEventListener("change",e=>{if(e.target.value==="basin"&&basinLayer)map.fitBounds(basinLayer.getBounds(),{padding:[20,20]});});
+ $("refreshBtn").addEventListener("click",()=>{loadShape();loadAll();});
+ $("fitMap").addEventListener("click",()=>{if(basinLayer){const b=basinLayer.getBounds();b.extend(stationMarker.getLatLng());map.fitBounds(b,{padding:[24,24]});}else map.setView(stationMarker.getLatLng(),11);});
+ $("mapView").addEventListener("change",()=>{if(basinLayer){const b=basinLayer.getBounds();b.extend(stationMarker.getLatLng());map.fitBounds(b,{padding:[24,24]});}});
 }
 initMap();wire();loadShape();loadAll();
 })();

@@ -15,3 +15,17 @@ body{margin:0;background:linear-gradient(140deg,#041020,#061a30 55%,#03101f);col
 .leaflet-container{background:#0b2235}.leaflet-control-zoom a{background:#092b47!important;color:white!important;border-color:#17627f!important}.muted{color:#a7bdce}
 @media(max-width:1100px){.topbar{flex-wrap:wrap}.brand{min-width:0;flex:1}.main-nav{order:3;overflow:auto;justify-content:flex-start;width:100%}.dashboard{grid-template-columns:1fr}.map-panel{min-height:520px}#map{min-height:470px}.bottom-grid{grid-template-columns:1fr 1fr}.current-panel{grid-column:span 2}}
 @media(max-width:650px){.brand h1{font-size:15px}.brand p{display:none}.system-status{font-size:9px}.dashboard{padding:6px}.controls-panel{flex-wrap:wrap}.model-tabs{flex-wrap:wrap}.horizon{margin-left:0}.bottom-grid{grid-template-columns:1fr}.current-panel{grid-column:auto}.rain-wrap{height:220px}.flow-wrap{height:220px}.chart-title h2{font-size:12px}}
+
+
+/* Marcador geográfico de la estación hidrológica El Tigre */
+.station-pin { background: transparent; border: 0; white-space: nowrap; }
+.station-pin span {
+  display:inline-block; width:13px; height:13px; border-radius:50%;
+  background:#ff3448; border:2px solid #fff; box-shadow:0 0 0 4px #ff344855,0 1px 8px #000;
+  vertical-align:middle;
+}
+.station-pin b {
+  display:inline-block; margin-left:5px; padding:3px 7px; border-radius:4px;
+  color:#fff; background:#071a2dcc; border:1px solid #ff6572;
+  font-size:11px; text-shadow:0 1px 2px #000;
+}

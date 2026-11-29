@@ -33,7 +33,6 @@
       <strong>Leyenda</strong>
       <span><i class="line cyan"></i> Límite de cuenca</span>
       <span><i class="line blue"></i> Red hidrográfica (si está incluida en el shape)</span>
-      <span><i class="dot yellow"></i> Estación pluviométrica (configurable)</span>
       <span><i class="dot red"></i> Estación hidrológica El Tigre</span>
     </div>
     <div class="map-credit">Fondo satelital: Esri World Imagery</div>
@@ -54,10 +53,7 @@
         <label for="horizon">Horizonte</label>
         <select id="horizon"><option value="72">72 horas</option><option value="48">48 horas</option><option value="24">24 horas</option></select>
       </div>
-      <div class="control-block station">
-        <label for="station">Estación de caudal observado</label>
-        <select id="station"><option value="el_tigre">El Tigre</option><option value="cabo_inga">Cabo Inga</option></select>
-      </div>
+      
     </section>
 
     <section class="panel chart-panel" id="lluvia">
@@ -91,6 +87,7 @@
         <h2>♧ Condiciones actuales</h2>
         <div class="current-row"><span>Última lluvia del producto</span><strong id="currentRain">—</strong></div>
         <div class="current-row"><span>Último caudal observado</span><strong id="currentFlow">—</strong></div>
+        <div class="current-row"><span>Último dato observado (hora)</span><strong id="lastObservedTime">—</strong></div>
         <div class="current-row"><span>Máximo observado</span><strong id="observedMax">—</strong></div>
       </div>
     </section>
@@ -105,7 +102,8 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://unpkg.com/shpjs@latest/dist/shp.js"></script>
+<script src="https://unpkg.com/shapefile@0.6.6/dist/shapefile.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
 </body>
