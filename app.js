@@ -70,7 +70,7 @@ function drawRain(){
  const latest=observed.filter(r=>r.el_tigre!==null).at(-1);
  const rainMarkerIndex=latest&&rows.length?rows.reduce((best,r,i)=>Math.abs(+r.date-+latest.date)<Math.abs(+rows[best].date-+latest.date)?i:best,0):-1;
  const opts=niceChartOptions("Precipitación horaria (mm/h)");
- opts.plugins.latestObservedMarker=latest&&rainMarkerIndex>=0&&Math.abs(+rows[rainMarkerIndex].date-+latest.date)<=90*60*1000?{index:rainMarkerIndex,text:"INICIO DEL PRONÓSTICO"}:null;
+ opts.plugins.latestObservedMarker=latest&&rainMarkerIndex>=0&&Math.abs(+rows[rainMarkerIndex].date-+latest.date)<=90*60*1000?{index:rainMarkerIndex,time:+latest.date,text:"ÚLTIMA HORA OBSERVADA"}:null;
  opts.scales.y1={position:"right",beginAtZero:true,title:{display:true,text:"Acumulada (mm)",color:"#ffbd4a",font:{size:10}},ticks:{color:"#ffbd4a",font:{size:9}},grid:{drawOnChartArea:false}};
  rainChart=new Chart($("rainChart"),{data,options:opts,plugins:[latestObservedLine]});
  $("rainTotal").textContent=`Acumulado de los datos disponibles: ${fmt(sum,1)} mm`;
@@ -133,7 +133,7 @@ function drawFlow(){
  const opts=niceChartOptions("Caudal El Tigre (m³/s)");
  opts.plugins.legend={display:true,labels:{color:"#d8e5f0",boxWidth:16,font:{size:9}}};
  const flowMarkerIndex=latest?allTimes.indexOf(+latest.date):-1;
- opts.plugins.latestObservedMarker=flowMarkerIndex>=0?{index:flowMarkerIndex,text:"ÚLTIMO DATO OBSERVADO"}:null;
+ opts.plugins.latestObservedMarker=flowMarkerIndex>=0?{index:flowMarkerIndex,time:+latest.date,text:"ÚLTIMA HORA OBSERVADA"}:null;
  opts.scales.x.ticks.maxTicksLimit=11;
  flowChart=new Chart($("flowChart"),{type:"line",data:{labels,datasets},options:opts,plugins:[latestObservedLine,flowThresholdLines]});
  $("stationTitle").textContent="Estación El Tigre";
