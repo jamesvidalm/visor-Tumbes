@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const C = window.APP_CONFIG;
-const COLORS = {GFS:"#168cf4", ECMWF:"#ff9d18", ICON:"#00d27a", JMA:"#b45cff"};
+const COLORS = {GFS:"#35A7FF", ECMWF:"#A78BFA", ICON:"#20C997", JMA:"#F472D0"};
 let selectedModel="GFS", horizon=72;
 let showThresholds=true;
 const visibleFlowModels={GFS:true,ECMWF:true,ICON:true,JMA:true};
@@ -130,7 +130,7 @@ function drawFlow(){
  const labels=allTimes.map(t=>dateLabel(new Date(t)));
  const latest=observed.filter(r=>r.el_tigre!==null).at(-1);
  const datasets=[{label:"Caudal observado – El Tigre",data:obs.map(r=>({x:dateLabel(r.date),y:r.el_tigre})),borderColor:"#f4f8ff",backgroundColor:"#f4f8ff",pointRadius:1.8,pointHoverRadius:4,borderWidth:2.3,tension:.2,spanGaps:false}];
- ["GFS","ECMWF","ICON","JMA"].forEach(m=>datasets.push({label:`Pronóstico ${m}`,data:fc.filter(r=>r[m]!==null).map(r=>({x:dateLabel(r.date),y:r[m]})),borderColor:COLORS[m],backgroundColor:COLORS[m],pointRadius:0,borderWidth:m===selectedModel?2.7:1.7,borderDash:[],hidden:!visibleFlowModels[m],tension:.2,spanGaps:false}));
+ ["GFS","ECMWF","ICON","JMA"].forEach(m=>datasets.push({label:`Pronóstico ${m}`,data:fc.filter(r=>r[m]!==null).map(r=>({x:dateLabel(r.date),y:r[m]})),borderColor:COLORS[m],backgroundColor:COLORS[m],pointRadius:0,borderWidth:m===selectedModel?2.8:2.0,borderDash:[],hidden:!visibleFlowModels[m],tension:.2,spanGaps:false}));
  if(flowChart)flowChart.destroy();
  const opts=niceChartOptions("Caudal El Tigre (m³/s)");
  opts.plugins.legend={display:true,labels:{color:"#d8e5f0",boxWidth:16,font:{size:9}}};
